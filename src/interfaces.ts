@@ -1,5 +1,8 @@
 import type { Fetcher, Key, StoreEntry } from "./types";
 import { MemoryStore } from "./stores/MemoryStore";
+import createDebug from "debug";
+
+const debug = createDebug("cerberus-cache");
 
 export interface Store {
   get<T>(key: Key): Promise<StoreEntry<T>>;
@@ -24,9 +27,73 @@ export class CerberusCache {
     this.deadStore = opts?.deadStore ?? new MemoryStore();
   }
 
-  public async get<T>(key: Key, fetcher: Fetcher<T>): Promise<T> {}
+  public async get<T>(key: Key, fetcher: Fetcher<T>): Promise<T> {
+    const freshEntry = await this.freshStore.get<T>(key);
+    if (freshEntry.hit) {
+      return freshEntry.value;
+    }
 
-  public async put<T>(key: Key, value: T): Promise<void> {}
+    const staleEntry = await this.staleStore.get<T>(key);
+    if (staleEntry.hit) {
+      this.refreshInBackground(key, fetcher);
+      return staleEntry.value;
+    }
 
-  public async delete(key: Key): Promise<void> {}
+    const deadEntry = await this.deadStore.get<T>(key);
+    if (deadEntry.hit) {
+      this.refreshInBackground(key, fetcher);
+      return deadEntry.value;
+    }
+
+    const freshValue = await fetcher();
+
+    await this.put(key, freshValue);
+
+    return freshValue;
+  }
+
+  public async put<T>(key: Key, value: T): Promise<void> {
+    await Promise.all([
+      this.freshStore.set(key, value),
+      this.staleStore.set(key, value),
+      this.deadStore.delete(key),
+    ]);
+  }
+
+  public async delete(key: Key): Promise<void> {
+    await Promise.all([
+      this.freshStore.delete(key),
+      this.staleStore.delete(key),
+      this.deadStore.delete(key),
+    ]);
+  }
+
+  private async copyToDeadCache<T>(key: Key): Promise<void> {
+    const [staleEntry, deadEntry] = await Promise.all([
+      this.staleStore.get<T>(key),
+      this.deadStore.get<T>(key),
+    ]);
+
+    if (staleEntry.hit && !deadEntry.hit) {
+      await this.deadStore.set(key, staleEntry.value);
+      debug("copied stale value to dead cache: %O", key);
+    }
+  }
+
+  private refreshInBackground<T>(key: Key, fetcher: Fetcher<T>) {
+    const refresh = async () => {
+      const freshValue = await fetcher();
+
+      await this.put(key, freshValue);
+    };
+
+    refresh()
+      .catch(async (error) => {
+        debug("error in fetcher: %O", error);
+        await this.copyToDeadCache(key);
+      })
+      .catch((error) => {
+        debug("error in cache: %O", error);
+      });
+  }
 }
