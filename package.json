@@ -1,6 +1,8 @@
 {
   "name": "@pldin601/cerberus-cache",
-  "private": false,
+  "publishConfig": {
+    "access": "public"
+  },
   "version": "0.1.0",
   "description": "Three-level caching library written in TypeScript",
   "main": "dist/index.js",
