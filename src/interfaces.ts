@@ -47,12 +47,12 @@ export class CerberusCache {
 
     const freshValue = await fetcher();
 
-    await this.put(key, freshValue);
+    await this.set(key, freshValue);
 
     return freshValue;
   }
 
-  public async put<T>(key: Key, value: T): Promise<void> {
+  public async set<T>(key: Key, value: T): Promise<void> {
     await Promise.all([
       this.freshStore.set(key, value),
       this.staleStore.set(key, value),
@@ -84,7 +84,7 @@ export class CerberusCache {
     const refresh = async () => {
       const freshValue = await fetcher();
 
-      await this.put(key, freshValue);
+      await this.set(key, freshValue);
     };
 
     refresh()
