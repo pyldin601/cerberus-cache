@@ -1,5 +1,6 @@
 {
   "name": "@pldin601/cerberus-cache",
+  "private": false,
   "version": "0.1.0",
   "description": "Three-level caching library written in TypeScript",
   "main": "dist/index.js",
@@ -15,7 +16,8 @@
     "clean": "rm -rf dist",
     "test": "jest",
     "lint": "eslint src",
-    "lint:fix": "eslint src --fix"
+    "lint:fix": "eslint src --fix",
+    "prepublish": "npm run clean && npm run build"
   },
   "repository": {
     "type": "git",
