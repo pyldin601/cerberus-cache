@@ -38,17 +38,20 @@ export class CerberusCache {
   public async get<T>(key: Key, fetcher: Fetcher<T>): Promise<T> {
     const freshEntry = await this.freshStore.get<T>(key);
     if (freshEntry.hit) {
+      debug("getting fresh value: %O", key);
       return freshEntry.value;
     }
 
     const staleEntry = await this.staleStore.get<T>(key);
     if (staleEntry.hit) {
+      debug("getting stale value: %O", key);
       this.refreshInBackground(key, fetcher);
       return staleEntry.value;
     }
 
     const deadEntry = await this.deadStore.get<T>(key);
     if (deadEntry.hit) {
+      debug("getting dead value: %O", key);
       this.refreshInBackground(key, fetcher);
       return deadEntry.value;
     }
@@ -82,6 +85,7 @@ export class CerberusCache {
       this.deadStore.get<T>(key),
     ]);
 
+    // copy value only if does not exist in dead cache to prevent ttl extending
     if (staleEntry.hit && !deadEntry.hit) {
       await this.deadStore.set(key, staleEntry.value);
       debug("copied stale value to dead cache: %O", key);
