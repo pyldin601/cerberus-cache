@@ -10,21 +10,29 @@ export interface Store {
   delete(key: Key): Promise<void>;
 }
 
+export interface KeyLocker {
+  lockKey(key: Key): Promise<boolean>;
+  releaseKey(key: Key): Promise<void>;
+}
+
 export interface CerberusOpts {
   readonly freshStore?: Store;
   readonly staleStore?: Store;
   readonly deadStore?: Store;
+  readonly keyLocker?: KeyLocker;
 }
 
 export class CerberusCache {
   private readonly freshStore: Store;
   private readonly staleStore: Store;
   private readonly deadStore: Store;
+  private readonly keyLocker?: KeyLocker;
 
   constructor(opts?: CerberusOpts) {
     this.freshStore = opts?.freshStore ?? new MemoryStore();
     this.staleStore = opts?.staleStore ?? new MemoryStore();
     this.deadStore = opts?.deadStore ?? new MemoryStore();
+    this.keyLocker = opts?.keyLocker;
   }
 
   public async get<T>(key: Key, fetcher: Fetcher<T>): Promise<T> {
@@ -82,9 +90,19 @@ export class CerberusCache {
 
   private refreshInBackground<T>(key: Key, fetcher: Fetcher<T>) {
     const refresh = async () => {
-      const freshValue = await fetcher();
+      const gotLock = await this.keyLocker?.lockKey(key);
 
-      await this.set(key, freshValue);
+      if (gotLock === false) {
+        return;
+      }
+
+      try {
+        const freshValue = await fetcher();
+
+        await this.set(key, freshValue);
+      } finally {
+        await this.keyLocker?.releaseKey(key);
+      }
     };
 
     refresh()
