@@ -1,0 +1,33 @@
+{
+  "compilerOptions": {
+    /* Language & Environment */
+    "target": "ES2020",                 /* Modern output (good Node.js + bundlers). */
+    "lib": ["ES2020"],                  /* Built-in APIs available. */
+    "module": "CommonJS",               /* For Node.js ecosystem. */
+    "moduleResolution": "nodenext",
+    "esModuleInterop": true,            /* Allow default import from CJS modules. */
+    "forceConsistentCasingInFileNames": true,
+
+    /* Output */
+    "outDir": "dist",                   /* Build output folder. */
+    "declaration": true,                /* Generate .d.ts for consumers. */
+    "declarationMap": true,             /* Map back .d.ts to TS sources. */
+    "sourceMap": true,                  /* Helpful for debugging. */
+    "removeComments": false,
+
+    /* Strictness */
+    "strict": true,                     /* Enable all strict checks. */
+    "noImplicitAny": true,
+    "strictNullChecks": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+
+    /* Package export compatibility */
+    "skipLibCheck": true,               /* Faster build, safe for libraries. */
+    "resolveJsonModule": true           /* If you want to import JSON configs. */
+  },
+  "include": ["src"],
+  "exclude": ["node_modules", "dist", "tests"]
+}
