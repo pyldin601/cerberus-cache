@@ -19,22 +19,27 @@ export class CerberusCache {
   }
 
   public async peek<T>(key: Key): Promise<PeekResult<T>> {
-    const freshEntry = await this.freshStore.get<T>(key);
-    if (freshEntry.hit) {
-      debug("peek found fresh value: %O", key);
-      return { hit: true, store: StoreType.Fresh, value: freshEntry.value };
+    const storeTypes = [StoreType.Fresh, StoreType.Stale, StoreType.Dead];
+
+    for (const storeType of storeTypes) {
+      const storeEntry = await this.peekStore<T>(key, storeType);
+
+      if (storeEntry.hit) {
+        return storeEntry;
+      }
     }
 
-    const staleEntry = await this.staleStore.get<T>(key);
-    if (staleEntry.hit) {
-      debug("peek found stale value: %O", key);
-      return { hit: true, store: StoreType.Stale, value: staleEntry.value };
-    }
+    return { hit: false };
+  }
 
-    const deadEntry = await this.deadStore.get<T>(key);
-    if (deadEntry.hit) {
-      debug("dead found dead value: %O", key);
-      return { hit: true, store: StoreType.Dead, value: deadEntry.value };
+  public async peekStore<T>(key: Key, storeType: StoreType): Promise<PeekResult<T>> {
+    const store = this.getStore(storeType);
+
+    const storeEntry = await store.get<T>(key);
+
+    if (storeEntry.hit) {
+      debug("peek found value: %O store: %O", key, storeType);
+      return { hit: true, store: storeType, value: storeEntry.value };
     }
 
     return { hit: false };
@@ -82,6 +87,16 @@ export class CerberusCache {
       this.staleStore.delete(key),
       this.deadStore.delete(key),
     ]);
+  }
+
+  private getStore(store: StoreType): Store {
+    const map = {
+      [StoreType.Fresh]: this.freshStore,
+      [StoreType.Stale]: this.staleStore,
+      [StoreType.Dead]: this.deadStore,
+    };
+
+    return map[store];
   }
 
   private async copyToDeadCache<T>(key: Key): Promise<void> {

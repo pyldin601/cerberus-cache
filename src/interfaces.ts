@@ -1,4 +1,4 @@
-import type { Key, StoreEntry } from "./types";
+import { Key, StoreEntry } from "./types";
 
 export interface Store {
   get<T>(key: Key): Promise<StoreEntry<T>>;
