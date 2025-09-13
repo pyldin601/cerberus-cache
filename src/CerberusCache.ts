@@ -1,7 +1,7 @@
 import createDebug from "debug";
 import { MemoryStore } from "./stores/MemoryStore";
-import type { CerberusOpts, KeyLocker, Store } from "./interfaces";
-import type { Fetcher, Key } from "./types";
+import { CerberusOpts, KeyLocker, Store } from "./interfaces";
+import { Fetcher, Key, PeekResult, StoreType } from "./types";
 
 const debug = createDebug("cerberus-cache");
 
@@ -18,25 +18,47 @@ export class CerberusCache {
     this.keyLocker = opts?.keyLocker;
   }
 
-  public async get<T>(key: Key, fetcher: Fetcher<T>): Promise<T> {
+  public async peek<T>(key: Key): Promise<PeekResult<T>> {
     const freshEntry = await this.freshStore.get<T>(key);
     if (freshEntry.hit) {
-      debug("getting fresh value: %O", key);
-      return freshEntry.value;
+      debug("peek found fresh value: %O", key);
+      return { hit: true, store: StoreType.Fresh, value: freshEntry.value };
     }
 
     const staleEntry = await this.staleStore.get<T>(key);
     if (staleEntry.hit) {
-      debug("getting stale value: %O", key);
-      this.refreshInBackground(key, fetcher);
-      return staleEntry.value;
+      debug("peek found stale value: %O", key);
+      return { hit: true, store: StoreType.Stale, value: staleEntry.value };
     }
 
     const deadEntry = await this.deadStore.get<T>(key);
     if (deadEntry.hit) {
-      debug("getting dead value: %O", key);
-      this.refreshInBackground(key, fetcher);
-      return deadEntry.value;
+      debug("dead found dead value: %O", key);
+      return { hit: true, store: StoreType.Dead, value: deadEntry.value };
+    }
+
+    return { hit: false };
+  }
+
+  public async get<T>(key: Key, fetcher: Fetcher<T>): Promise<T> {
+    const peekResult = await this.peek<T>(key);
+
+    if (peekResult.hit) {
+      switch (peekResult.store) {
+        case StoreType.Fresh:
+          debug("getting fresh value: %O", key);
+          return peekResult.value;
+
+        case StoreType.Stale:
+          debug("getting stale value: %O", key);
+          this.refreshInBackground(key, fetcher);
+          return peekResult.value;
+
+        case StoreType.Dead:
+          debug("getting dead value: %O", key);
+          this.refreshInBackground(key, fetcher);
+          return peekResult.value;
+      }
     }
 
     const freshValue = await fetcher();

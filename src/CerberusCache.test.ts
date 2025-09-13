@@ -1,22 +1,24 @@
 import { CerberusCache } from "./CerberusCache";
-import type { Key } from "./types";
-import type { Store, KeyLocker } from "./interfaces";
 import { MemoryStore } from "./stores/MemoryStore";
+import type { Key, StoreEntry } from "./types";
+import type { Store, KeyLocker } from "./interfaces";
 
 /** Minimal Store fake for tests */
 class FakeStore implements Store {
   private map = new Map<Key, unknown>();
 
-  async get<T>(key: Key): Promise<{ hit: boolean; value: T }> {
+  async get<T>(key: Key): Promise<StoreEntry<T>> {
     if (this.map.has(key)) {
       return { hit: true, value: this.map.get(key) as T };
     }
     // value is ignored when hit=false in your code
-    return { hit: false, value: undefined as unknown as T };
+    return { hit: false, value: undefined };
   }
+
   async set<T>(key: Key, value: T): Promise<void> {
     this.map.set(key, value);
   }
+
   async delete(key: Key): Promise<void> {
     this.map.delete(key);
   }
@@ -25,6 +27,7 @@ class FakeStore implements Store {
   has(key: Key) {
     return this.map.has(key);
   }
+
   getRaw<T>(key: Key): T | undefined {
     return this.map.get(key) as T | undefined;
   }
